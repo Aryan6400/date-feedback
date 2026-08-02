@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>How was our date?</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; overflow: hidden;
+    font-family: system-ui, sans-serif; color: #241a1a;
+    background: linear-gradient(135deg, #ff9a9e, #fad0c4, #a18cd1, #fbc2eb, #ff9a9e);
+    background-size: 300% 300%; animation: flow 18s ease infinite; }
+  @keyframes flow { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+  /* floating icons */
+  .floaties { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+  .floaties span { position: absolute; bottom: -10%; font-size: 2rem; opacity: .7;
+    animation: rise linear infinite; }
+  @keyframes rise { to { transform: translateY(-120vh) rotate(360deg); opacity: 0; } }
+  .card, .welcome { position: relative; z-index: 1; }
+  .card { width: min(92vw, 460px); padding: 32px; border-radius: 18px;
+    background: #fff; color: #241a1a; box-shadow: 0 10px 40px rgba(120,20,40,.12); }
+  h1 { font-size: 1.35rem; margin: 0 0 24px; line-height: 1.35; }
+  .scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .scale button { aspect-ratio: 1; border: 1px solid #e2b8c0; border-radius: 12px;
+    background: transparent; color: inherit; font-size: 1.1rem; cursor: pointer; }
+  .scale button:hover { background: #ec4a6d; color: #fff; border-color: #ec4a6d; }
+  .ends { display: flex; justify-content: space-between; font-size: .8rem; opacity: .6; margin-top: 8px; }
+  .yn { display: flex; gap: 12px; }
+  .yn button { flex: 1; padding: 16px; border-radius: 12px; border: 1px solid #e2b8c0;
+    background: transparent; color: inherit; font-size: 1rem; cursor: pointer; }
+  .yn button:hover { background: #ec4a6d; color: #fff; border-color: #ec4a6d; }
+  textarea { width: 100%; margin-top: 12px; padding: 12px; border-radius: 12px;
+    border: 1px solid #e2b8c0; background: transparent; color: inherit; font-family: inherit; resize: vertical; }
+  .back { border: none; background: none; color: inherit; opacity: .55; cursor: pointer;
+    font-size: .85rem; padding: 0; margin-bottom: 12px; }
+  .back:hover { opacity: 1; }
+  .bar { height: 4px; background: #f0dce0; border-radius: 4px; margin-bottom: 24px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: #ec4a6d; transition: width .3s; }
+  .done { text-align: center; }
+  .done .big { font-size: 3rem; }
+  .welcome { width: min(92vw, 480px); text-align: center; padding: 40px 32px;
+    border-radius: 24px; background: rgba(255,255,255,.75); backdrop-filter: blur(10px);
+    box-shadow: 0 20px 60px rgba(120,20,40,.25); }
+  @media (prefers-color-scheme: dark) { .welcome { background: rgba(42,32,32,.7); color: #f3eaea; } }
+  .welcome .hero { font-size: 3.5rem; }
+  .welcome h1 { font-size: 1.8rem; margin: 12px 0 8px; }
+  .welcome p { opacity: .8; margin: 0 0 28px; line-height: 1.5; }
+  .welcome button { padding: 16px 40px; border: none; border-radius: 999px; cursor: pointer;
+    font-size: 1.05rem; font-weight: 600; color: #fff; background: #ec4a6d;
+    box-shadow: 0 8px 24px rgba(236,74,109,.4); transition: transform .15s; }
+  .welcome button:hover { transform: scale(1.05); }
+</style>
+</head>
+<body>
+<div class="floaties" id="floaties"></div>
+<div class="card" id="app" style="display:none"></div>
+<div class="welcome" id="welcome">
+  <div class="hero">💕🍷✨</div>
+  <h1>Hey Apoorva 👋</h1>
+  <p>I had a really good time tonight 😊<br>And since this was my first date, I'd love your honest feedback.<br>Trust me, this won't take long.</p>
+  <button id="begin">I'm ready →</button>
+</div>
+<script>
+// floating background icons
+(() => {
+  const icons = ["💖","🌸","✨","🍷","🥂","💌","🌹","💫","🍫","🎀"];
+  const box = document.getElementById("floaties");
+  for (let i = 0; i < 18; i++) {
+    const s = document.createElement("span");
+    s.textContent = icons[i % icons.length];
+    s.style.left = Math.round((i / 18) * 100) + "%";
+    s.style.animationDuration = (8 + (i % 7) * 2) + "s";
+    s.style.animationDelay = "-" + (i % 10) + "s";
+    s.style.fontSize = (1.4 + (i % 4) * 0.6) + "rem";
+    box.appendChild(s);
+  }
+})();
+document.getElementById("begin").onclick = () => {
+  document.getElementById("welcome").style.display = "none";
+  app.style.display = "";
+  next();
+};
+const QUESTIONS = [
+  "How will you rate my personality out of 10?",
+  "How much fun did you have today?",
+  "How good was our conversation?",
+  "Overall, how would you rate the date?",
+];
+const FUN_Q = "How much fun did you have today?";
+const FUN_OPTIONS = ["No fun at all", "It was fun", "Too much fun"];
+const answers = {};
+let secondDate = null;
+let step = 0;               // 0..QUESTIONS.length-1 = scale, then 2nd-date, then note+submit
+const app = document.getElementById("app");
+const total = QUESTIONS.length + 2;
+
+function progress(n) {
+  const back = step > 0 ? `<button class="back" onclick="goBack()">← Back</button>` : "";
+  return back + `<div class="bar"><i style="width:${(n / total) * 100}%"></i></div>`;
+}
+
+function goBack() {
+  if (step > 0) { step--; next(); }   // only pre-submit; answers stay and get overwritten if changed
+}
+
+function renderScale() {
+  const q = QUESTIONS[step];
+  app.innerHTML = progress(step) + `<h1>${q}</h1><div class="scale">` +
+    Array.from({ length: 10 }, (_, i) =>
+      `<button data-v="${i + 1}">${i + 1}</button>`).join("") +
+    `</div><div class="ends"><span>Not great</span><span>Amazing</span></div>`;
+  app.querySelectorAll("[data-v]").forEach(b => b.onclick = () => {
+    answers[q] = Number(b.dataset.v);
+    step++;
+    next();
+  });
+}
+
+function renderChoice() {
+  const q = QUESTIONS[step];
+  app.innerHTML = progress(step) + `<h1>${q}</h1><div class="yn" style="flex-direction:column">` +
+    FUN_OPTIONS.map(o => `<button data-v="${o}">${o}</button>`).join("") + `</div>`;
+  app.querySelectorAll("[data-v]").forEach(b => b.onclick = () => {
+    answers[q] = b.dataset.v;
+    step++;
+    next();
+  });
+}
+
+function renderSecondDate() {
+  app.innerHTML = progress(QUESTIONS.length) +
+    `<h1>Would you like to go on a 2nd date? 🥂</h1>
+     <div class="yn"><button data-v="1">Yes 💛</button><button data-v="0">No but you still have a chance</button></div>`;
+  app.querySelectorAll("[data-v]").forEach(b => b.onclick = () => {
+    secondDate = b.dataset.v === "1";
+    step++;
+    next();
+  });
+}
+
+function renderNote() {
+  const placeholder = secondDate
+    ? "Any advice for the next date?"
+    : "What can be done better for a 2nd date?";
+  app.innerHTML = progress(QUESTIONS.length + 1) +
+    `<h1>Anything you'd like to add?</h1>
+     <textarea id="note" rows="3" placeholder="${placeholder}"></textarea>
+     <div class="yn" style="margin-top:12px"><button id="send">Send 💌</button></div>`;
+  document.getElementById("send").onclick = submit;
+}
+
+async function submit() {
+  const note = document.getElementById("note").value;
+  app.innerHTML = `<div class="done"><div class="big">💌</div><h1>Sending…</h1></div>`;
+  try {
+    const r = await fetch("/api/submit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answers, secondDate, note }),
+    });
+    if (!r.ok) throw new Error((await r.json()).error || "failed");
+    app.innerHTML = `<div class="done"><div class="big">${secondDate ? "🥰" : "🙂"}</div>
+      <h1>Thank you!</h1><p>${secondDate ? "Can't wait for the next one." : "Thanks for the honesty."}</p></div>`;
+  } catch (e) {
+    app.innerHTML = `<div class="done"><div class="big">😬</div><h1>Oops, that didn't send</h1>
+      <p>Mind trying again in a moment?</p>
+      <div class="yn" style="margin-top:16px"><button id="retry">Try again</button></div></div>`;
+    document.getElementById("retry").onclick = renderNote;
+  }
+}
+
+function next() {
+  if (step < QUESTIONS.length) (QUESTIONS[step] === FUN_Q ? renderChoice : renderScale)();
+  else if (step === QUESTIONS.length) renderSecondDate();
+  else renderNote();
+}
+</script>
+</body>
+</html>
